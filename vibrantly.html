@@ -1,0 +1,1346 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Vibrantly.co.uk — 4 Luxury Themes Demo</title>
+
+    <!-- Tailwind -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- React -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+
+    <!-- Framer Motion (UMD) -->
+    <script src="https://unpkg.com/framer-motion/dist/framer-motion.umd.js"></script>
+
+    <!-- Fonts (different per theme) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Playfair+Display:wght@500;600;700&family=Cormorant+Garamond:wght@400;500;600;700&family=Bodoni+Moda:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+
+    <style>
+      :root {
+        --bg: #f6f4f2;
+        --ink: #181818;
+        --muted: rgba(24, 24, 24, 0.7);
+        --border: #dddddd;
+        --accent: #c8284e;
+        --accent2: #ffd000;
+      }
+
+      html,
+      body {
+        height: 100%;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      }
+
+      /* tiny “gallery” nicety: selection */
+      ::selection {
+        background: rgba(200, 40, 78, 0.22);
+      }
+
+      /* reduce motion friendly */
+      @media (prefers-reduced-motion: reduce) {
+        * {
+          scroll-behavior: auto !important;
+          transition: none !important;
+          animation: none !important;
+        }
+      }
+    </style>
+  </head>
+
+  <body>
+    <div id="root"></div>
+
+    <script type="text/javascript">
+      const { useEffect, useMemo, useRef, useState } = React;
+      const { motion, AnimatePresence } = window.framerMotion;
+
+      /* =========================================================
+         0) THEME SYSTEM (palettes + typography + transitions)
+      ========================================================= */
+
+      const THEMES = [
+        {
+          id: "ultra-minimal",
+          label: "A · Ultra Minimal",
+          fonts: {
+            wordmark: { family: "Inter", weight: 600, tracking: "0.12em" },
+            headline: { family: "Inter", weight: 700 },
+            body: { family: "Inter", weight: 300 },
+          },
+          palette: {
+            bg: "#F7F5F1",
+            ink: "#121212",
+            muted: "rgba(18,18,18,0.68)",
+            border: "#E6E1D9",
+            accent: "#0B0B0B",
+            accent2: "#C8284E",
+          },
+          motion: {
+            // very low motion (quiet)
+            page: {
+              initial: { opacity: 0 },
+              animate: { opacity: 1, transition: { duration: 0.8 } },
+              exit: { opacity: 0, transition: { duration: 0.35 } },
+            },
+          },
+          commerceMode: "enquiryOnly", // view-only acquisition by enquiry
+        },
+
+        {
+          id: "contemporary",
+          label: "B · Contemporary",
+          fonts: {
+            wordmark: { family: "Inter", weight: 700, tracking: "0.02em" },
+            headline: { family: "Playfair Display", weight: 600 },
+            body: { family: "Inter", weight: 400 },
+          },
+          palette: {
+            bg: "#F6F4F2",
+            ink: "#181818",
+            muted: "rgba(24,24,24,0.72)",
+            border: "#DDDDDD",
+            accent: "#C8284E",
+            accent2: "#FFD000",
+          },
+          motion: {
+            // medium motion (clean product feel)
+            page: {
+              initial: { opacity: 0, y: 16 },
+              animate: { opacity: 1, y: 0, transition: { duration: 0.75, ease: [0.16, 1, 0.3, 1] } },
+              exit: { opacity: 0, y: -10, transition: { duration: 0.35 } },
+            },
+          },
+          commerceMode: "fullCommerce", // buy flow
+        },
+
+        {
+          id: "institution",
+          label: "C · Art Institution",
+          fonts: {
+            wordmark: { family: "Cormorant Garamond", weight: 600, tracking: "0.14em" },
+            headline: { family: "Cormorant Garamond", weight: 600 },
+            body: { family: "Inter", weight: 400 },
+          },
+          palette: {
+            bg: "#FBFAF7",
+            ink: "#101010",
+            muted: "rgba(16,16,16,0.70)",
+            border: "#E7E3DA",
+            accent: "#1B3A57",
+            accent2: "#B08D57",
+          },
+          motion: {
+            // slow cinematic fade
+            page: {
+              initial: { opacity: 0, y: 28 },
+              animate: { opacity: 1, y: 0, transition: { duration: 1.15, ease: [0.16, 1, 0.3, 1] } },
+              exit: { opacity: 0, transition: { duration: 0.45 } },
+            },
+          },
+          commerceMode: "enquiryOnly", // acquisition request (institutional)
+        },
+
+        {
+          id: "fine-art",
+          label: "D · Fine-Art",
+          fonts: {
+            wordmark: { family: "Bodoni Moda", weight: 600, tracking: "0.08em" },
+            headline: { family: "Bodoni Moda", weight: 600 },
+            body: { family: "Inter", weight: 400 },
+          },
+          palette: {
+            bg: "#0E0F12",
+            ink: "#F4F2EE",
+            muted: "rgba(244,242,238,0.72)",
+            border: "rgba(244,242,238,0.18)",
+            accent: "#C8284E",
+            accent2: "#E6C37A",
+          },
+          motion: {
+            // slightly dramatic (parallax + crisp)
+            page: {
+              initial: { opacity: 0, y: 18, filter: "blur(2px)" },
+              animate: { opacity: 1, y: 0, filter: "blur(0px)", transition: { duration: 0.95, ease: [0.16, 1, 0.3, 1] } },
+              exit: { opacity: 0, y: -10, transition: { duration: 0.4 } },
+            },
+          },
+          commerceMode: "fullCommerce", // buy flow
+        },
+      ];
+
+      function applyTheme(theme) {
+        document.documentElement.style.setProperty("--bg", theme.palette.bg);
+        document.documentElement.style.setProperty("--ink", theme.palette.ink);
+        document.documentElement.style.setProperty("--muted", theme.palette.muted);
+        document.documentElement.style.setProperty("--border", theme.palette.border);
+        document.documentElement.style.setProperty("--accent", theme.palette.accent);
+        document.documentElement.style.setProperty("--accent2", theme.palette.accent2);
+      }
+
+      function cx(...parts) {
+        return parts.filter(Boolean).join(" ");
+      }
+
+      const fmtGBP = (n) =>
+        new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP", maximumFractionDigits: 2 }).format(n);
+
+      /* =========================================================
+         1) SHARED MOCK DATA (Unsplash)
+      ========================================================= */
+
+      const COLLECTIONS = {
+        ultraMinimal: [
+          {
+            id: "um-1",
+            title: "White Room Study",
+            meta: "Edition · A0–A3",
+            img: "https://images.unsplash.com/photo-1524758631624-e2822e304c36?auto=format&fit=crop&w=1600&q=80",
+          },
+          {
+            id: "um-2",
+            title: "Quiet Wall, Quiet Mind",
+            meta: "Archival pigment",
+            img: "https://images.unsplash.com/photo-1526481280695-3c687fd643ed?auto=format&fit=crop&w=1600&q=80",
+          },
+          {
+            id: "um-3",
+            title: "Light as Material",
+            meta: "Museum-grade paper",
+            img: "https://images.unsplash.com/photo-1528747045269-390fe33c19f2?auto=format&fit=crop&w=1600&q=80",
+          },
+        ],
+        contemporary: [
+          {
+            id: "c-1",
+            title: "Vibrant Canvas No. 12",
+            artist: "Studio Edition",
+            year: "2026",
+            img: "https://images.unsplash.com/photo-1547891654-e66ed7ebb968?auto=format&fit=crop&w=1600&q=80",
+            base: 28,
+          },
+          {
+            id: "c-2",
+            title: "Chromatic Drift",
+            artist: "Studio Edition",
+            year: "2026",
+            img: "https://images.unsplash.com/photo-1541961017774-22349e4a1262?auto=format&fit=crop&w=1600&q=80",
+            base: 24,
+          },
+          {
+            id: "c-3",
+            title: "Room With a Pulse",
+            artist: "Studio Edition",
+            year: "2026",
+            img: "https://images.unsplash.com/photo-1496317899792-9d7dbcd928a1?auto=format&fit=crop&w=1600&q=80",
+            base: 22,
+          },
+        ],
+        institution: [
+          {
+            id: "i-1",
+            title: "Acquisitions 2026 — Selections",
+            desc: "A quiet presentation format: curatorial notes, provenance fields, and acquisition request flow.",
+            img: "https://images.unsplash.com/photo-1518998053901-5348d3961a04?auto=format&fit=crop&w=1600&q=80",
+          },
+          {
+            id: "i-2",
+            title: "Exhibition Room — Light & Form",
+            desc: "Institutional tone: measured typographic hierarchy and thin rules.",
+            img: "https://images.unsplash.com/photo-1545239351-1141bd82e8a6?auto=format&fit=crop&w=1600&q=80",
+          },
+        ],
+        fineArt: [
+          {
+            id: "f-1",
+            title: "Nocturne Edition",
+            artist: "Atelier Print",
+            year: "2026",
+            img: "https://images.unsplash.com/photo-1526318472351-c75fcf070305?auto=format&fit=crop&w=1600&q=80",
+            base: 42,
+          },
+          {
+            id: "f-2",
+            title: "Gold Dust Study",
+            artist: "Atelier Print",
+            year: "2026",
+            img: "https://images.unsplash.com/photo-1520697222865-7c26f4f2d0b5?auto=format&fit=crop&w=1600&q=80",
+            base: 38,
+          },
+        ],
+      };
+
+      /* =========================================================
+         2) E-COMMERCE MINI ENGINE (prototype)
+         - shared between Contemporary + Fine-Art
+      ========================================================= */
+
+      const SIZES = ["A3", "A2", "A1", "A0"];
+      const PAPER = [
+        { key: "170", label: "170gsm Matte", add: 0 },
+        { key: "250", label: "250gsm Satin", add: 6 },
+        { key: "310", label: "310gsm Fine Art", add: 12 },
+      ];
+      const FINISH = [
+        { key: "print", label: "Print-only", add: 0 },
+        { key: "framed", label: "Framed", add: 35 },
+      ];
+      const SHIPPING = [
+        { key: "express", label: "24hr Express", add: 19.99, days: 1 },
+        { key: "d3", label: "3 days", add: 9.99, days: 3 },
+        { key: "d5", label: "5 days", add: 4.99, days: 5 },
+      ];
+
+      // Delivery rules (prototype):
+      // - exclude Sat/Sun
+      // - exclude placeholder UK bank holiday
+      // - exclude Christmas closure: Dec 20 -> Jan 2
+      // - 3PM GMT cutoff
+      const UK_BH = new Set([
+        "2026-01-01",
+        "2026-04-03",
+        "2026-04-06",
+        "2026-05-04",
+        "2026-05-25",
+        "2026-08-31",
+        "2026-12-25",
+        "2026-12-28",
+      ]);
+
+      const pad2 = (n) => String(n).padStart(2, "0");
+      const isoDateUTC = (d) => `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
+
+      const isWeekendUTC = (d) => {
+        const day = d.getUTCDay();
+        return day === 0 || day === 6;
+      };
+
+      const inXmasClosureUTC = (d) => {
+        const m = d.getUTCMonth();
+        const day = d.getUTCDate();
+        if (m === 11 && day >= 20) return true; // Dec 20..31
+        if (m === 0 && (day === 1 || day === 2)) return true; // Jan 1..2
+        return false;
+      };
+
+      const blockedUTC = (d) => isWeekendUTC(d) || UK_BH.has(isoDateUTC(d)) || inXmasClosureUTC(d);
+
+      const nextBusinessUTC = (d) => {
+        const nd = new Date(d.getTime());
+        while (blockedUTC(nd)) nd.setUTCDate(nd.getUTCDate() + 1);
+        return nd;
+      };
+
+      const startDayFromCutoffUTC = () => {
+        const now = new Date();
+        const base = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 0, 0, 0));
+        const afterCutoff = now.getUTCHours() > 15 || (now.getUTCHours() === 15 && now.getUTCMinutes() > 0);
+        if (afterCutoff) base.setUTCDate(base.getUTCDate() + 1);
+        return nextBusinessUTC(base);
+      };
+
+      const addBizDaysUTC = (start, n) => {
+        const d = new Date(start.getTime());
+        let remaining = n;
+        while (remaining > 0) {
+          d.setUTCDate(d.getUTCDate() + 1);
+          if (!blockedUTC(d)) remaining -= 1;
+        }
+        return d;
+      };
+
+      const dateLabel = (d) =>
+        new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "2-digit", month: "short", year: "numeric" }).format(d);
+
+      const sizeMultiplier = { A3: 0.75, A2: 1.0, A1: 1.45, A0: 1.95 };
+
+      function priceFor({ base, size, paperKey, finishKey }) {
+        const m = sizeMultiplier[size] ?? 1;
+        const paperAdd = PAPER.find((p) => p.key === paperKey)?.add ?? 0;
+        const finishAdd = FINISH.find((f) => f.key === finishKey)?.add ?? 0;
+        const unit = base * m + paperAdd + finishAdd;
+        return Math.round(unit * 100) / 100;
+      }
+
+      /* =========================================================
+         3) SHARED UI: Modal Shell
+      ========================================================= */
+
+      function ModalShell({ open, onClose, title, children, theme, maxW = "max-w-3xl" }) {
+        useEffect(() => {
+          if (!open) return;
+          const onKey = (e) => e.key === "Escape" && onClose();
+          window.addEventListener("keydown", onKey);
+          document.body.style.overflow = "hidden";
+          return () => {
+            window.removeEventListener("keydown", onKey);
+            document.body.style.overflow = "";
+          };
+        }, [open, onClose]);
+
+        return (
+          React.createElement(AnimatePresence, null,
+            open &&
+              React.createElement("div", null,
+                React.createElement(motion.div, {
+                  className: "fixed inset-0 z-[80]",
+                  style: { background: "rgba(0,0,0,0.55)" },
+                  initial: { opacity: 0 },
+                  animate: { opacity: 1, transition: { duration: 0.25 } },
+                  exit: { opacity: 0, transition: { duration: 0.2 } },
+                  onMouseDown: onClose,
+                }),
+                React.createElement("div", { className: "fixed inset-0 z-[90] flex items-center justify-center p-4" },
+                  React.createElement(motion.div, {
+                    className: cx("w-full rounded-[3px] border shadow-2xl overflow-hidden", maxW),
+                    style: {
+                      background: theme.palette.bg,
+                      borderColor: theme.palette.border,
+                      color: theme.palette.ink,
+                    },
+                    initial: { opacity: 0, y: 18, scale: 0.99 },
+                    animate: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.35, ease: [0.16, 1, 0.3, 1] } },
+                    exit: { opacity: 0, y: 8, scale: 0.995, transition: { duration: 0.2 } },
+                    onMouseDown: (e) => e.stopPropagation(),
+                  },
+                    React.createElement("div", {
+                      className: "px-4 py-3 flex items-center justify-between border-b",
+                      style: { borderColor: theme.palette.border },
+                    },
+                      React.createElement("div", {
+                        style: {
+                          fontFamily: theme.fonts.headline.family,
+                          fontWeight: theme.fonts.headline.weight,
+                        },
+                        className: "text-lg",
+                      }, title),
+                      React.createElement("button", {
+                        className: "px-3 py-2 rounded-[3px] border text-sm hover:opacity-80",
+                        style: { borderColor: theme.palette.border },
+                        onClick: onClose,
+                      }, "Close")
+                    ),
+                    React.createElement("div", { className: "p-4" }, children)
+                  )
+                )
+              )
+          )
+        );
+      }
+
+      /* =========================================================
+         4) TOP NAV: theme menu (different transitions per click)
+      ========================================================= */
+
+      function TopNav({ theme, setThemeId, onOpenCart, cartCount }) {
+        return (
+          <header
+            className="sticky top-0 z-[70] border-b"
+            style={{
+              background: theme.id === "fine-art" ? "rgba(14,15,18,0.92)" : "rgba(255,255,255,0.7)",
+              backdropFilter: "blur(10px)",
+              borderColor: theme.palette.border,
+              color: theme.palette.ink,
+            }}
+          >
+            <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between gap-4">
+              {/* Adaptive wordmark */}
+              <div className="min-w-[180px]">
+                <div
+                  className="uppercase"
+                  style={{
+                    fontFamily: theme.fonts.wordmark.family,
+                    fontWeight: theme.fonts.wordmark.weight,
+                    letterSpacing: theme.fonts.wordmark.tracking,
+                    color: theme.palette.ink,
+                    lineHeight: 1.1,
+                  }}
+                >
+                  Vibrantly.co.uk
+                </div>
+                <div className="text-xs mt-1" style={{ color: theme.palette.muted }}>
+                  Theme Demonstrator · Luxury Gallery UX
+                </div>
+              </div>
+
+              {/* Theme menu (tabs) */}
+              <nav className="hidden md:flex items-center gap-2">
+                {THEMES.map((t) => {
+                  const active = t.id === theme.id;
+                  return (
+                    <button
+                      key={t.id}
+                      onClick={() => setThemeId(t.id)}
+                      className="px-3 py-2 rounded-[3px] border text-sm transition"
+                      style={{
+                        borderColor: active ? "transparent" : theme.palette.border,
+                        background: active ? theme.palette.accent : "transparent",
+                        color: active ? (theme.id === "fine-art" ? "#0E0F12" : "white") : theme.palette.ink,
+                      }}
+                      title="Switch theme"
+                    >
+                      {t.label}
+                    </button>
+                  );
+                })}
+              </nav>
+
+              {/* Right actions */}
+              <div className="flex items-center gap-2">
+                <button
+                  className="px-3 py-2 rounded-[3px] border text-sm"
+                  style={{ borderColor: theme.palette.border }}
+                  onClick={onOpenCart}
+                >
+                  Basket <span style={{ color: theme.palette.muted }}>({cartCount})</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Mobile theme menu */}
+            <div className="md:hidden px-6 pb-4">
+              <div className="grid grid-cols-2 gap-2">
+                {THEMES.map((t) => {
+                  const active = t.id === theme.id;
+                  return (
+                    <button
+                      key={t.id}
+                      onClick={() => setThemeId(t.id)}
+                      className="px-3 py-2 rounded-[3px] border text-sm"
+                      style={{
+                        borderColor: active ? "transparent" : theme.palette.border,
+                        background: active ? theme.palette.accent : "transparent",
+                        color: active ? (theme.id === "fine-art" ? "#0E0F12" : "white") : theme.palette.ink,
+                      }}
+                    >
+                      {t.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </header>
+        );
+      }
+
+      /* =========================================================
+         5) CART DRAWER (shared; full commerce themes feel "full stack")
+      ========================================================= */
+
+      function CartDrawer({ open, onClose, theme, items, setItems }) {
+        const total = useMemo(() => items.reduce((s, it) => s + it.total, 0), [items]);
+
+        function remove(id) {
+          setItems((prev) => prev.filter((x) => x.id !== id));
+        }
+
+        return (
+          React.createElement(AnimatePresence, null,
+            open &&
+              React.createElement("div", null,
+                React.createElement(motion.div, {
+                  className: "fixed inset-0 z-[80]",
+                  style: { background: "rgba(0,0,0,0.55)" },
+                  initial: { opacity: 0 },
+                  animate: { opacity: 1, transition: { duration: 0.25 } },
+                  exit: { opacity: 0, transition: { duration: 0.2 } },
+                  onMouseDown: onClose,
+                }),
+                React.createElement(motion.div, {
+                  className: "fixed top-0 right-0 h-full w-full md:w-[420px] z-[90] border-l shadow-2xl flex flex-col",
+                  style: { background: theme.palette.bg, borderColor: theme.palette.border, color: theme.palette.ink },
+                  initial: { x: 420 },
+                  animate: { x: 0, transition: { duration: 0.35, ease: [0.16, 1, 0.3, 1] } },
+                  exit: { x: 420, transition: { duration: 0.25 } },
+                  onMouseDown: (e) => e.stopPropagation(),
+                },
+                  React.createElement("div", { className: "p-4 border-b flex items-center justify-between", style: { borderColor: theme.palette.border } },
+                    React.createElement("div", null,
+                      React.createElement("div", { className: "text-xl", style: { fontFamily: theme.fonts.headline.family, fontWeight: theme.fonts.headline.weight } }, "Basket"),
+                      React.createElement("div", { className: "text-xs", style: { color: theme.palette.muted } }, "Prototype checkout · demo only")
+                    ),
+                    React.createElement("button", { className: "px-3 py-2 rounded-[3px] border text-sm", style: { borderColor: theme.palette.border }, onClick: onClose }, "Close")
+                  ),
+
+                  React.createElement("div", { className: "p-4 flex-1 overflow-y-auto space-y-3" },
+                    items.length === 0
+                      ? React.createElement("div", { className: "text-sm text-center mt-10", style: { color: theme.palette.muted } }, "No items yet.")
+                      : items.map((it) =>
+                          React.createElement("div", { key: it.id, className: "rounded-[3px] border p-3 bg-white/0", style: { borderColor: theme.palette.border } },
+                            React.createElement("div", { className: "flex items-start justify-between gap-3" },
+                              React.createElement("div", null,
+                                React.createElement("div", { className: "font-semibold" }, it.title),
+                                React.createElement("div", { className: "text-xs mt-1", style: { color: theme.palette.muted } },
+                                  `${it.size} · ${it.paperLabel} · ${it.finishLabel} · ${it.shippingLabel}`
+                                ),
+                                React.createElement("div", { className: "text-xs mt-1", style: { color: theme.palette.muted } },
+                                  `ETA: ${it.etaLabel}`
+                                ),
+                              ),
+                              React.createElement("div", { className: "text-right" },
+                                React.createElement("div", { className: "font-semibold" }, fmtGBP(it.total)),
+                                React.createElement("button", {
+                                  className: "mt-2 px-3 py-2 rounded-[3px] border text-sm hover:opacity-80",
+                                  style: { borderColor: theme.palette.border },
+                                  onClick: () => remove(it.id),
+                                }, "Remove")
+                              )
+                            )
+                          )
+                        )
+                  ),
+
+                  React.createElement("div", { className: "p-4 border-t", style: { borderColor: theme.palette.border } },
+                    React.createElement("div", { className: "flex items-center justify-between font-semibold" },
+                      React.createElement("div", null, "Total"),
+                      React.createElement("div", null, fmtGBP(total))
+                    ),
+                    React.createElement("button", {
+                      className: "mt-3 w-full px-4 py-3 rounded-[3px] text-sm font-semibold transition",
+                      style: {
+                        background: theme.id === "fine-art" ? theme.palette.accent2 : theme.palette.ink,
+                        color: theme.id === "fine-art" ? "#0E0F12" : "white",
+                      },
+                      onMouseEnter: (e) => {
+                        // subtle hover inversion for demo
+                        if (theme.id !== "fine-art") {
+                          e.currentTarget.style.background = theme.palette.accent2;
+                          e.currentTarget.style.color = theme.palette.ink;
+                        }
+                      },
+                      onMouseLeave: (e) => {
+                        if (theme.id !== "fine-art") {
+                          e.currentTarget.style.background = theme.palette.ink;
+                          e.currentTarget.style.color = "white";
+                        }
+                      },
+                    }, "Proceed to Payment (demo)")
+                  )
+                )
+              )
+          )
+        );
+      }
+
+      /* =========================================================
+         6) CONFIG MODAL (full commerce themes)
+      ========================================================= */
+
+      function ConfigModal({ open, onClose, theme, item, addToCart }) {
+        const [size, setSize] = useState("A2");
+        const [paper, setPaper] = useState("250");
+        const [finish, setFinish] = useState("print");
+        const [ship, setShip] = useState("d3");
+
+        useEffect(() => {
+          if (!open) return;
+          setSize("A2");
+          setPaper("250");
+          setFinish("print");
+          setShip("d3");
+        }, [open, item?.id]);
+
+        const start = useMemo(() => startDayFromCutoffUTC(), [open, item?.id]);
+        const options = useMemo(() => {
+          return SHIPPING.map((s) => {
+            const eta = addBizDaysUTC(start, s.days);
+            return { ...s, eta, etaLabel: dateLabel(eta) };
+          });
+        }, [start]);
+
+        const paperLabel = PAPER.find((p) => p.key === paper)?.label ?? "Paper";
+        const finishLabel = FINISH.find((f) => f.key === finish)?.label ?? "Finish";
+        const shipLabel = SHIPPING.find((s) => s.key === ship)?.label ?? "Shipping";
+
+        const unit = useMemo(() => priceFor({ base: item?.base ?? 24, size, paperKey: paper, finishKey: finish }), [item, size, paper, finish]);
+        const shipAdd = useMemo(() => SHIPPING.find((s) => s.key === ship)?.add ?? 0, [ship]);
+        const total = useMemo(() => Math.round((unit + shipAdd) * 100) / 100, [unit, shipAdd]);
+        const eta = useMemo(() => options.find((o) => o.key === ship)?.etaLabel ?? "", [options, ship]);
+
+        return (
+          React.createElement(ModalShell, { open, onClose, title: "Select Size & Finish", theme, maxW: "max-w-4xl" },
+            React.createElement("div", { className: "grid md:grid-cols-3 gap-4" },
+              React.createElement("div", { className: "md:col-span-2 space-y-4" },
+                React.createElement("div", { className: "rounded-[3px] border p-3", style: { borderColor: theme.palette.border } },
+                  React.createElement("div", { className: "text-xs uppercase tracking-[0.22em]", style: { color: theme.palette.muted } }, "Artwork"),
+                  React.createElement("div", {
+                    className: "mt-2 text-2xl",
+                    style: { fontFamily: theme.fonts.headline.family, fontWeight: theme.fonts.headline.weight }
+                  }, item?.title ?? "Edition"),
+                  React.createElement("div", { className: "text-sm mt-1", style: { color: theme.palette.muted } }, `${item?.artist ?? "Studio"} · ${item?.year ?? "2026"}`)
+                ),
+
+                React.createElement("div", { className: "grid sm:grid-cols-2 gap-3" },
+                  React.createElement("div", { className: "rounded-[3px] border p-3", style: { borderColor: theme.palette.border } },
+                    React.createElement("div", { className: "text-xs uppercase tracking-[0.22em]", style: { color: theme.palette.muted } }, "Size"),
+                    React.createElement("div", { className: "mt-2 grid grid-cols-4 gap-2" },
+                      SIZES.map((s) =>
+                        React.createElement("button", {
+                          key: s,
+                          onClick: () => setSize(s),
+                          className: "px-3 py-2 rounded-[3px] border text-sm transition",
+                          style: {
+                            borderColor: size === s ? "transparent" : theme.palette.border,
+                            background: size === s ? theme.palette.accent : "transparent",
+                            color: size === s ? (theme.id === "fine-art" ? "#0E0F12" : "white") : theme.palette.ink,
+                          }
+                        }, s)
+                      )
+                    )
+                  ),
+
+                  React.createElement("div", { className: "rounded-[3px] border p-3", style: { borderColor: theme.palette.border } },
+                    React.createElement("div", { className: "text-xs uppercase tracking-[0.22em]", style: { color: theme.palette.muted } }, "Finish"),
+                    React.createElement("div", { className: "mt-2 space-y-2" },
+                      FINISH.map((f) =>
+                        React.createElement("button", {
+                          key: f.key,
+                          onClick: () => setFinish(f.key),
+                          className: "w-full text-left px-3 py-2 rounded-[3px] border text-sm transition",
+                          style: {
+                            borderColor: finish === f.key ? "transparent" : theme.palette.border,
+                            background: finish === f.key ? theme.palette.accent : "transparent",
+                            color: finish === f.key ? (theme.id === "fine-art" ? "#0E0F12" : "white") : theme.palette.ink,
+                          }
+                        }, f.label)
+                      )
+                    )
+                  )
+                ),
+
+                React.createElement("div", { className: "grid sm:grid-cols-2 gap-3" },
+                  React.createElement("div", { className: "rounded-[3px] border p-3", style: { borderColor: theme.palette.border } },
+                    React.createElement("div", { className: "text-xs uppercase tracking-[0.22em]", style: { color: theme.palette.muted } }, "Paper"),
+                    React.createElement("div", { className: "mt-2 space-y-2" },
+                      PAPER.map((p) =>
+                        React.createElement("button", {
+                          key: p.key,
+                          onClick: () => setPaper(p.key),
+                          className: "w-full text-left px-3 py-2 rounded-[3px] border text-sm transition",
+                          style: {
+                            borderColor: paper === p.key ? "transparent" : theme.palette.border,
+                            background: paper === p.key ? theme.palette.accent : "transparent",
+                            color: paper === p.key ? (theme.id === "fine-art" ? "#0E0F12" : "white") : theme.palette.ink,
+                          }
+                        }, p.label)
+                      )
+                    )
+                  ),
+
+                  React.createElement("div", { className: "rounded-[3px] border p-3", style: { borderColor: theme.palette.border } },
+                    React.createElement("div", { className: "text-xs uppercase tracking-[0.22em]", style: { color: theme.palette.muted } }, "Delivery"),
+                    React.createElement("div", { className: "mt-2 overflow-hidden rounded-[3px] border", style: { borderColor: theme.palette.border } },
+                      React.createElement("div", {
+                        className: "grid grid-cols-3 text-xs font-semibold",
+                        style: { background: theme.id === "fine-art" ? "rgba(255,255,255,0.04)" : "rgba(0,0,0,0.04)" }
+                      },
+                        React.createElement("div", { className: "p-2" }, "Option"),
+                        React.createElement("div", { className: "p-2" }, "ETA"),
+                        React.createElement("div", { className: "p-2 text-right" }, "Fee")
+                      ),
+                      options.map((o) =>
+                        React.createElement("button", {
+                          key: o.key,
+                          onClick: () => setShip(o.key),
+                          className: "w-full grid grid-cols-3 text-sm border-t text-left hover:opacity-90",
+                          style: { borderColor: theme.palette.border }
+                        },
+                          React.createElement("div", { className: "p-2 font-semibold" }, o.label),
+                          React.createElement("div", { className: "p-2", style: { color: theme.palette.muted } }, o.etaLabel),
+                          React.createElement("div", { className: "p-2 text-right font-semibold" }, fmtGBP(o.add))
+                        )
+                      )
+                    ),
+                    React.createElement("div", { className: "text-[11px] mt-2", style: { color: theme.palette.muted } },
+                      "Excludes weekends, placeholder UK bank holidays, and Dec 20–Jan 2 closure. Cut-off 3PM GMT."
+                    )
+                  )
+                )
+              ),
+
+              // Summary column
+              React.createElement("div", { className: "space-y-3" },
+                React.createElement("div", { className: "rounded-[3px] border p-3", style: { borderColor: theme.palette.border } },
+                  React.createElement("div", { className: "text-xs uppercase tracking-[0.22em]", style: { color: theme.palette.muted } }, "Summary"),
+                  React.createElement("div", { className: "mt-2 text-sm space-y-1" },
+                    React.createElement("div", { className: "flex justify-between" }, React.createElement("span", { style: { color: theme.palette.muted } }, "Size"), React.createElement("span", null, size)),
+                    React.createElement("div", { className: "flex justify-between" }, React.createElement("span", { style: { color: theme.palette.muted } }, "Paper"), React.createElement("span", null, paperLabel)),
+                    React.createElement("div", { className: "flex justify-between" }, React.createElement("span", { style: { color: theme.palette.muted } }, "Finish"), React.createElement("span", null, finishLabel)),
+                    React.createElement("div", { className: "flex justify-between" }, React.createElement("span", { style: { color: theme.palette.muted } }, "Delivery"), React.createElement("span", null, shipLabel)),
+                    React.createElement("div", { className: "flex justify-between" }, React.createElement("span", { style: { color: theme.palette.muted } }, "ETA"), React.createElement("span", null, eta))
+                  ),
+                  React.createElement("div", { className: "mt-3 pt-3 border-t", style: { borderColor: theme.palette.border } },
+                    React.createElement("div", { className: "flex justify-between font-semibold" }, React.createElement("span", null, "Unit"), React.createElement("span", null, fmtGBP(unit))),
+                    React.createElement("div", { className: "flex justify-between font-semibold" }, React.createElement("span", null, "Shipping"), React.createElement("span", null, fmtGBP(shipAdd))),
+                    React.createElement("div", { className: "flex justify-between text-lg font-semibold mt-2" }, React.createElement("span", null, "Total"), React.createElement("span", null, fmtGBP(total)))
+                  ),
+                  React.createElement("button", {
+                    className: "mt-3 w-full px-4 py-3 rounded-[3px] text-sm font-semibold transition",
+                    style: {
+                      background: theme.palette.accent,
+                      color: theme.id === "fine-art" ? "#0E0F12" : "white",
+                    },
+                    onClick: () => {
+                      const id = Math.random().toString(36).slice(2, 9) + "-" + Date.now().toString(36);
+                      addToCart({
+                        id,
+                        title: item.title,
+                        size,
+                        paperKey: paper,
+                        paperLabel,
+                        finishKey: finish,
+                        finishLabel,
+                        shippingKey: ship,
+                        shippingLabel: shipLabel,
+                        etaLabel: eta,
+                        total,
+                      });
+                      onClose();
+                    },
+                  }, "Add to Basket"),
+                  React.createElement("button", {
+                    className: "mt-2 w-full px-4 py-3 rounded-[3px] text-sm font-semibold border",
+                    style: { borderColor: theme.palette.border },
+                    onClick: onClose,
+                  }, "Cancel")
+                ),
+
+                React.createElement("div", { className: "rounded-[3px] border p-3", style: { borderColor: theme.palette.border } },
+                  React.createElement("div", { className: "text-xs uppercase tracking-[0.22em]", style: { color: theme.palette.muted } }, "Trust signals"),
+                  React.createElement("div", { className: "mt-2 text-sm", style: { color: theme.palette.muted } },
+                    "Archival pigment inks · Museum-grade paper · Secure packaging · 30-day happiness guarantee (demo)"
+                  )
+                )
+              )
+            )
+          )
+        );
+      }
+
+      /* =========================================================
+         7) THEME LAYOUTS (different layouts per theme)
+      ========================================================= */
+
+      // A) Ultra Minimal — view-only acquisition by enquiry
+      function UltraMinimalPage({ theme, onEnquire }) {
+        const items = COLLECTIONS.ultraMinimal;
+        return (
+          React.createElement("div", { className: "max-w-7xl mx-auto px-6 py-12" },
+            React.createElement("div", { className: "grid lg:grid-cols-2 gap-10 items-start" },
+              React.createElement("div", null,
+                React.createElement("div", {
+                  className: "text-xs uppercase tracking-[0.35em]",
+                  style: { color: theme.palette.muted, fontFamily: theme.fonts.body.family, fontWeight: theme.fonts.body.weight }
+                }, "Quiet Editions"),
+                React.createElement("h1", {
+                  className: "mt-4 text-4xl md:text-5xl leading-[1.06]",
+                  style: { fontFamily: theme.fonts.headline.family, fontWeight: theme.fonts.headline.weight }
+                }, "Silence, Scale, Presence."),
+                React.createElement("p", {
+                  className: "mt-5 text-lg leading-relaxed",
+                  style: { color: theme.palette.muted, fontFamily: theme.fonts.body.family, fontWeight: theme.fonts.body.weight }
+                }, "Minimal presentation. Museum-grade materials. Acquire by enquiry."),
+                React.createElement("div", { className: "mt-8 flex gap-3" },
+                  React.createElement("button", {
+                    className: "px-5 py-3 rounded-[3px] border text-sm transition",
+                    style: { borderColor: theme.palette.border, color: theme.palette.ink },
+                    onClick: onEnquire
+                  }, "Enquire to Acquire"),
+                  React.createElement("button", {
+                    className: "px-5 py-3 rounded-[3px] text-sm transition",
+                    style: { color: theme.palette.muted },
+                    onClick: () => window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" })
+                  }, "View Notes")
+                )
+              ),
+
+              React.createElement(motion.div, {
+                className: "rounded-[3px] overflow-hidden border",
+                style: { borderColor: theme.palette.border },
+                whileHover: { scale: 1.01 },
+                transition: { duration: 0.6 }
+              },
+                React.createElement("img", { src: items[0].img, className: "w-full h-[520px] object-cover" })
+              )
+            ),
+
+            React.createElement("div", { className: "mt-12 grid md:grid-cols-3 gap-6" },
+              items.map((it) =>
+                React.createElement("div", { key: it.id, className: "space-y-3" },
+                  React.createElement("div", { className: "rounded-[3px] overflow-hidden border", style: { borderColor: theme.palette.border } },
+                    React.createElement("img", { src: it.img, className: "w-full h-64 object-cover" })
+                  ),
+                  React.createElement("div", {
+                    style: { fontFamily: theme.fonts.headline.family, fontWeight: 600 }
+                  }, it.title),
+                  React.createElement("div", { className: "text-sm", style: { color: theme.palette.muted } }, it.meta),
+                  React.createElement("div", { className: "text-xs", style: { color: theme.palette.muted } }, "Acquisition available · A0–A3 · Framed or unframed")
+                )
+              )
+            ),
+
+            React.createElement("footer", { className: "mt-14 pt-8 border-t text-sm", style: { borderColor: theme.palette.border, color: theme.palette.muted } },
+              "Ultra Minimal · View-only acquisition · Paper & finish guide available on request."
+            )
+          )
+        );
+      }
+
+      // B) Contemporary — full commerce
+      function ContemporaryPage({ theme, onOpenConfig }) {
+        const items = COLLECTIONS.contemporary;
+        return (
+          React.createElement("div", { className: "max-w-7xl mx-auto px-6 py-10" },
+            React.createElement("section", { className: "grid lg:grid-cols-2 gap-10 items-center" },
+              React.createElement("div", null,
+                React.createElement("div", { className: "text-xs uppercase tracking-[0.25em]", style: { color: theme.palette.muted } }, "Large Format Editions"),
+                React.createElement("h1", {
+                  className: "mt-3 text-4xl md:text-5xl leading-[1.1]",
+                  style: { fontFamily: theme.fonts.headline.family, fontWeight: theme.fonts.headline.weight }
+                }, "Contemporary Editions — A0–A3"),
+                React.createElement("p", { className: "mt-4 text-lg leading-relaxed", style: { color: theme.palette.muted } },
+                  "A clean commerce flow: select size, paper, finish, delivery — add to basket."
+                ),
+                React.createElement("div", { className: "mt-6 flex gap-3" },
+                  React.createElement("button", {
+                    className: "px-5 py-3 rounded-[3px] text-sm font-semibold transition",
+                    style: { background: theme.palette.accent, color: "white" },
+                    onClick: () => onOpenConfig(items[0])
+                  }, "Select Size & Finish"),
+                  React.createElement("button", {
+                    className: "px-5 py-3 rounded-[3px] border text-sm transition",
+                    style: { borderColor: theme.palette.border },
+                    onClick: () => window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" })
+                  }, "Read details")
+                )
+              ),
+              React.createElement(motion.div, {
+                className: "rounded-[3px] overflow-hidden border",
+                style: { borderColor: theme.palette.border },
+                whileHover: { scale: 1.015 },
+                transition: { duration: 0.6 }
+              },
+                React.createElement("img", {
+                  src: "https://images.unsplash.com/photo-1526481280695-3c687fd643ed?auto=format&fit=crop&w=1600&q=80",
+                  className: "w-full h-[520px] object-cover"
+                })
+              )
+            ),
+
+            React.createElement("section", { className: "mt-12 grid md:grid-cols-3 gap-8" },
+              items.map((it, idx) =>
+                React.createElement(motion.div, {
+                  key: it.id,
+                  className: "space-y-4",
+                  initial: { opacity: 0, y: 18 },
+                  whileInView: { opacity: 1, y: 0, transition: { duration: 0.6, delay: idx * 0.06 } },
+                  viewport: { once: true }
+                },
+                  React.createElement(motion.div, { whileHover: { scale: 1.02 }, transition: { duration: 0.55 } },
+                    React.createElement("img", { src: it.img, className: "w-full h-72 object-cover rounded-[3px] border", style: { borderColor: theme.palette.border } })
+                  ),
+                  React.createElement("div", null,
+                    React.createElement("div", { className: "text-sm", style: { color: theme.palette.muted } }, `${it.artist}, ${it.year}`),
+                    React.createElement("div", {
+                      className: "text-xl italic",
+                      style: { fontFamily: theme.fonts.headline.family, fontWeight: theme.fonts.headline.weight }
+                    }, it.title),
+                    React.createElement("div", { className: "text-sm mt-1", style: { color: theme.palette.muted } }, `From ${fmtGBP(it.base)} · Editions available`)
+                  ),
+                  React.createElement("button", {
+                    className: "px-4 py-2 rounded-[3px] text-sm font-semibold transition",
+                    style: { background: theme.palette.accent, color: "white" },
+                    onClick: () => onOpenConfig(it)
+                  }, "Select Size & Finish")
+                )
+              )
+            ),
+
+            React.createElement("footer", { className: "mt-14 pt-8 border-t text-sm", style: { borderColor: theme.palette.border, color: theme.palette.muted } },
+              "Contemporary · Full demo commerce flow · Delivery estimator active."
+            )
+          )
+        );
+      }
+
+      // C) Art Institution — curatorial layout + acquisition request
+      function InstitutionPage({ theme, onAcquire }) {
+        const blocks = COLLECTIONS.institution;
+
+        return (
+          React.createElement("div", { className: "max-w-7xl mx-auto px-6 py-10" },
+            React.createElement("section", { className: "grid lg:grid-cols-12 gap-10 items-start" },
+              React.createElement("div", { className: "lg:col-span-5" },
+                React.createElement("div", { className: "text-xs uppercase tracking-[0.32em]", style: { color: theme.palette.muted } }, "Catalogue"),
+                React.createElement("h1", {
+                  className: "mt-4 text-5xl leading-[1.02]",
+                  style: { fontFamily: theme.fonts.headline.family, fontWeight: theme.fonts.headline.weight }
+                }, "Institutional Presentation"),
+                React.createElement("p", { className: "mt-5 text-lg leading-relaxed", style: { color: theme.palette.muted } },
+                  "Less commerce, more credibility. Curatorial notes, provenance fields, and acquisition request workflow."
+                ),
+                React.createElement("div", { className: "mt-7 flex gap-3" },
+                  React.createElement("button", {
+                    className: "px-5 py-3 rounded-[3px] text-sm font-semibold transition",
+                    style: { background: theme.palette.accent, color: "white" },
+                    onClick: onAcquire
+                  }, "Request Acquisition"),
+                  React.createElement("button", {
+                    className: "px-5 py-3 rounded-[3px] border text-sm transition",
+                    style: { borderColor: theme.palette.border },
+                    onClick: () => window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" })
+                  }, "Curatorial notes")
+                )
+              ),
+
+              React.createElement("div", { className: "lg:col-span-7" },
+                React.createElement("div", { className: "rounded-[3px] overflow-hidden border", style: { borderColor: theme.palette.border } },
+                  React.createElement("img", { src: blocks[0].img, className: "w-full h-[520px] object-cover" })
+                )
+              )
+            ),
+
+            React.createElement("section", { className: "mt-12 grid lg:grid-cols-12 gap-8" },
+              React.createElement("div", { className: "lg:col-span-4 space-y-3" },
+                React.createElement("div", { className: "rounded-[3px] border p-4", style: { borderColor: theme.palette.border } },
+                  React.createElement("div", { className: "text-xs uppercase tracking-[0.28em]", style: { color: theme.palette.muted } }, "Acquisition fields"),
+                  React.createElement("ul", { className: "mt-3 text-sm space-y-2", style: { color: theme.palette.muted } },
+                    React.createElement("li", null, "• Provenance"),
+                    React.createElement("li", null, "• Condition"),
+                    React.createElement("li", null, "• Edition / Certificate"),
+                    React.createElement("li", null, "• Delivery handling"),
+                    React.createElement("li", null, "• Insurance"),
+                  )
+                ),
+                React.createElement("div", { className: "rounded-[3px] border p-4", style: { borderColor: theme.palette.border } },
+                  React.createElement("div", { className: "text-xs uppercase tracking-[0.28em]", style: { color: theme.palette.muted } }, "Tone control"),
+                  React.createElement("div", { className: "mt-3 text-sm", style: { color: theme.palette.muted } },
+                    "Thin rules, calm spacing, and restrained emphasis. No bright ecommerce behaviors."
+                  )
+                )
+              ),
+
+              React.createElement("div", { className: "lg:col-span-8 space-y-6" },
+                blocks.map((b) =>
+                  React.createElement("div", { key: b.id, className: "grid md:grid-cols-2 gap-5 items-center" },
+                    React.createElement("div", { className: "rounded-[3px] overflow-hidden border", style: { borderColor: theme.palette.border } },
+                      React.createElement("img", { src: b.img, className: "w-full h-72 object-cover" })
+                    ),
+                    React.createElement("div", null,
+                      React.createElement("div", {
+                        className: "text-2xl",
+                        style: { fontFamily: theme.fonts.headline.family, fontWeight: theme.fonts.headline.weight }
+                      }, b.title),
+                      React.createElement("p", { className: "mt-3 text-sm leading-relaxed", style: { color: theme.palette.muted } }, b.desc),
+                      React.createElement("div", { className: "mt-4 text-xs uppercase tracking-[0.28em]", style: { color: theme.palette.muted } },
+                        "Catalogue entry · Acquisition by request"
+                      )
+                    )
+                  )
+                )
+              )
+            ),
+
+            React.createElement("footer", { className: "mt-14 pt-8 border-t text-sm", style: { borderColor: theme.palette.border, color: theme.palette.muted } },
+              "Institution · Acquisition request flow · Curatorial presentation layout."
+            )
+          )
+        );
+      }
+
+      // D) Fine-Art — dark luxury, parallax drift, full commerce
+      function FineArtPage({ theme, onOpenConfig }) {
+        const items = COLLECTIONS.fineArt;
+        return (
+          React.createElement("div", { className: "max-w-7xl mx-auto px-6 py-10" },
+            React.createElement("section", { className: "grid lg:grid-cols-12 gap-10 items-center" },
+              React.createElement("div", { className: "lg:col-span-5" },
+                React.createElement("div", { className: "text-xs uppercase tracking-[0.32em]", style: { color: theme.palette.muted } }, "Atelier Editions"),
+                React.createElement("h1", {
+                  className: "mt-4 text-5xl leading-[1.02]",
+                  style: { fontFamily: theme.fonts.headline.family, fontWeight: theme.fonts.headline.weight }
+                }, "Fine-Art Presence"),
+                React.createElement("p", { className: "mt-5 text-lg leading-relaxed", style: { color: theme.palette.muted } },
+                  "Dark luxury, subtle parallax drift, and a strong acquisition flow with full configurator."
+                ),
+                React.createElement("div", { className: "mt-7 flex gap-3" },
+                  React.createElement("button", {
+                    className: "px-5 py-3 rounded-[3px] text-sm font-semibold transition",
+                    style: { background: theme.palette.accent2, color: "#0E0F12" },
+                    onClick: () => onOpenConfig(items[0])
+                  }, "Acquire (Configure)"),
+                  React.createElement("button", {
+                    className: "px-5 py-3 rounded-[3px] border text-sm transition",
+                    style: { borderColor: theme.palette.border, color: theme.palette.ink },
+                    onClick: () => window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" })
+                  }, "View editions")
+                )
+              ),
+
+              React.createElement("div", { className: "lg:col-span-7" },
+                React.createElement(motion.div, {
+                  className: "rounded-[3px] overflow-hidden border relative",
+                  style: { borderColor: theme.palette.border },
+                  initial: { y: 0 },
+                  animate: { y: [0, -6, 0], transition: { duration: 6.5, repeat: Infinity, ease: "easeInOut" } },
+                },
+                  React.createElement("img", {
+                    src: "https://images.unsplash.com/photo-1545239351-1141bd82e8a6?auto=format&fit=crop&w=1600&q=80",
+                    className: "w-full h-[520px] object-cover opacity-90"
+                  }),
+                  React.createElement("div", {
+                    className: "absolute inset-0",
+                    style: { background: "linear-gradient(180deg, rgba(14,15,18,0.08), rgba(14,15,18,0.55))" }
+                  })
+                )
+              )
+            ),
+
+            React.createElement("section", { className: "mt-12 grid md:grid-cols-2 gap-10" },
+              items.map((it, idx) =>
+                React.createElement(motion.div, {
+                  key: it.id,
+                  className: "rounded-[3px] border overflow-hidden",
+                  style: { borderColor: theme.palette.border },
+                  initial: { opacity: 0, y: 18 },
+                  whileInView: { opacity: 1, y: 0, transition: { duration: 0.7, delay: idx * 0.08 } },
+                  viewport: { once: true }
+                },
+                  React.createElement(motion.img, {
+                    src: it.img,
+                    className: "w-full h-80 object-cover",
+                    whileHover: { scale: 1.02 },
+                    transition: { duration: 0.65 }
+                  }),
+                  React.createElement("div", { className: "p-5" },
+                    React.createElement("div", { className: "text-sm", style: { color: theme.palette.muted } }, `${it.artist}, ${it.year}`),
+                    React.createElement("div", {
+                      className: "text-2xl mt-1",
+                      style: { fontFamily: theme.fonts.headline.family, fontWeight: theme.fonts.headline.weight }
+                    }, it.title),
+                    React.createElement("div", { className: "text-sm mt-2", style: { color: theme.palette.muted } }, `From ${fmtGBP(it.base)} · Atelier edition`),
+                    React.createElement("button", {
+                      className: "mt-4 px-4 py-2 rounded-[3px] text-sm font-semibold transition",
+                      style: { background: theme.palette.accent2, color: "#0E0F12" },
+                      onClick: () => onOpenConfig(it)
+                    }, "Select Size & Finish")
+                  )
+                )
+              )
+            ),
+
+            React.createElement("footer", { className: "mt-14 pt-8 border-t text-sm", style: { borderColor: theme.palette.border, color: theme.palette.muted } },
+              "Fine-Art · Full demo commerce flow · Dark luxury with gentle drift motion."
+            )
+          )
+        );
+      }
+
+      /* =========================================================
+         8) ENQUIRY / ACQUISITION MODALS (A + C)
+      ========================================================= */
+
+      function EnquiryModal({ open, onClose, theme, titleText }) {
+        const [name, setName] = useState("");
+        const [email, setEmail] = useState("");
+        const [message, setMessage] = useState("");
+
+        useEffect(() => {
+          if (!open) return;
+          setName(""); setEmail(""); setMessage("");
+        }, [open]);
+
+        const canSend = name.trim() && email.trim() && message.trim();
+
+        return (
+          React.createElement(ModalShell, { open, onClose, title: titleText, theme, maxW: "max-w-2xl" },
+            React.createElement("div", { className: "space-y-4" },
+              React.createElement("div", { className: "text-sm", style: { color: theme.palette.muted } },
+                "This is a demo acquisition/enquiry flow. In a real build, it posts to your backend ticketing/admin system."
+              ),
+              React.createElement("div", { className: "grid md:grid-cols-2 gap-3" },
+                React.createElement("div", null,
+                  React.createElement("div", { className: "text-xs uppercase tracking-[0.22em]", style: { color: theme.palette.muted } }, "Name"),
+                  React.createElement("input", {
+                    className: "mt-1 w-full px-3 py-2 rounded-[3px] border bg-transparent",
+                    style: { borderColor: theme.palette.border, color: theme.palette.ink },
+                    value: name,
+                    onChange: (e) => setName(e.target.value),
+                    placeholder: "Full name",
+                  })
+                ),
+                React.createElement("div", null,
+                  React.createElement("div", { className: "text-xs uppercase tracking-[0.22em]", style: { color: theme.palette.muted } }, "Email"),
+                  React.createElement("input", {
+                    className: "mt-1 w-full px-3 py-2 rounded-[3px] border bg-transparent",
+                    style: { borderColor: theme.palette.border, color: theme.palette.ink },
+                    value: email,
+                    onChange: (e) => setEmail(e.target.value),
+                    placeholder: "you@domain.com",
+                  })
+                )
+              ),
+              React.createElement("div", null,
+                React.createElement("div", { className: "text-xs uppercase tracking-[0.22em]", style: { color: theme.palette.muted } }, "Message"),
+                React.createElement("textarea", {
+                  className: "mt-1 w-full px-3 py-2 rounded-[3px] border bg-transparent min-h-[120px]",
+                  style: { borderColor: theme.palette.border, color: theme.palette.ink },
+                  value: message,
+                  onChange: (e) => setMessage(e.target.value),
+                  placeholder: "Tell us: preferred size, finish, deadline, location, any handling requirements.",
+                })
+              ),
+              React.createElement("button", {
+                className: cx("w-full px-4 py-3 rounded-[3px] text-sm font-semibold transition", !canSend && "opacity-50 cursor-not-allowed"),
+                style: { background: theme.palette.accent, color: "white" },
+                disabled: !canSend,
+                onClick: () => { onClose(); }
+              }, "Send (demo)")
+            )
+          )
+        );
+      }
+
+      /* =========================================================
+         9) APP ROOT (theme switching with per-theme transitions)
+         - different transition per click is achieved by using each theme's motion.page
+      ========================================================= */
+
+      function App() {
+        const [themeId, setThemeId] = useState(THEMES[0].id);
+        const theme = useMemo(() => THEMES.find((t) => t.id === themeId) || THEMES[0], [themeId]);
+
+        // Apply theme vars to document
+        useEffect(() => applyTheme(theme), [theme]);
+
+        // Cart state (shared)
+        const [cartOpen, setCartOpen] = useState(false);
+        const [cartItems, setCartItems] = useState([]);
+
+        // Config modal
+        const [configOpen, setConfigOpen] = useState(false);
+        const [configItem, setConfigItem] = useState(null);
+
+        // Enquiry/acquisition modal
+        const [enqOpen, setEnqOpen] = useState(false);
+        const [enqTitle, setEnqTitle] = useState("Enquire");
+
+        function openConfig(item) {
+          setConfigItem(item);
+          setConfigOpen(true);
+        }
+
+        function addToCart(item) {
+          setCartItems((prev) => [item, ...prev]);
+          setCartOpen(true);
+        }
+
+        function openEnquiry(title) {
+          setEnqTitle(title);
+          setEnqOpen(true);
+        }
+
+        // Body font adapts subtly per theme (wordmark uses its own)
+        const bodyStyle = {
+          background: theme.palette.bg,
+          color: theme.palette.ink,
+          fontFamily: `${theme.fonts.body.family}, Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif`,
+          fontWeight: theme.fonts.body.weight,
+        };
+
+        return (
+          React.createElement("div", { style: bodyStyle, className: "min-h-screen" },
+            React.createElement(TopNav, {
+              theme,
+              setThemeId,
+              onOpenCart: () => setCartOpen(true),
+              cartCount: cartItems.length
+            }),
+
+            // Optional grain overlay for non-dark themes (luxury detail)
+            theme.id !== "fine-art" &&
+              React.createElement("div", {
+                className: "fixed inset-0 pointer-events-none opacity-[0.035] mix-blend-multiply z-[1]",
+                style: { backgroundImage: "url('https://www.transparenttextures.com/patterns/paper-fibers.png')" }
+              }),
+
+            React.createElement("div", { className: "relative z-[2]" },
+              React.createElement(AnimatePresence, { mode: "wait" },
+                React.createElement(motion.div, {
+                  key: theme.id,
+                  initial: theme.motion.page.initial,
+                  animate: theme.motion.page.animate,
+                  exit: theme.motion.page.exit,
+                },
+                  theme.id === "ultra-minimal" &&
+                    React.createElement(UltraMinimalPage, {
+                      theme,
+                      onEnquire: () => openEnquiry("Enquire to Acquire (Ultra Minimal)")
+                    }),
+
+                  theme.id === "contemporary" &&
+                    React.createElement(ContemporaryPage, {
+                      theme,
+                      onOpenConfig: (item) => openConfig(item)
+                    }),
+
+                  theme.id === "institution" &&
+                    React.createElement(InstitutionPage, {
+                      theme,
+                      onAcquire: () => openEnquiry("Request Acquisition (Institution)")
+                    }),
+
+                  theme.id === "fine-art" &&
+                    React.createElement(FineArtPage, {
+                      theme,
+                      onOpenConfig: (item) => openConfig(item)
+                    })
+                )
+              )
+            ),
+
+            // Cart drawer is always available (full stack demo vibe)
+            React.createElement(CartDrawer, {
+              open: cartOpen,
+              onClose: () => setCartOpen(false),
+              theme,
+              items: cartItems,
+              setItems: setCartItems
+            }),
+
+            // Configurator modal only meaningful for commerce themes, but harmless elsewhere
+            React.createElement(ConfigModal, {
+              open: configOpen,
+              onClose: () => setConfigOpen(false),
+              theme,
+              item: configItem || { title: "Edition", artist: "Studio", year: "2026", base: 24 },
+              addToCart
+            }),
+
+            // Enquiry / acquisition modal (A + C)
+            React.createElement(EnquiryModal, {
+              open: enqOpen,
+              onClose: () => setEnqOpen(false),
+              theme,
+              titleText: enqTitle
+            })
+          )
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(App));
+    </script>
+  </body>
+</html>
