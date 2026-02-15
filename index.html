@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Primordial Ink Engine v0.1</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #111;
+    color: #eee;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "SF Mono", monospace;
+    overflow: hidden;
+  }
+  #canvas {
+    position: fixed;
+    inset: 0;
+    display: block;
+  }
+  #ui {
+    position: fixed;
+    top: 10px;
+    left: 10px;
+    max-width: 260px;
+    background: rgba(0,0,0,0.7);
+    padding: 12px;
+    border-radius: 8px;
+    border: 1px solid #444;
+    backdrop-filter: blur(10px);
+    font-size: 12px;
+    z-index: 10;
+  }
+  #ui h1 {
+    margin: 0 0 6px;
+    font-size: 13px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #bbb;
+  }
+  #ui .row {
+    margin-bottom: 6px;
+  }
+  #ui label {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 4px;
+  }
+  #ui span.label {
+    flex: 1;
+    white-space: nowrap;
+  }
+  #ui input[type="number"] {
+    width: 88px;
+  }
+  #ui input[type="range"] {
+    width: 150px;
+  }
+  #ui button {
+    width: 100%;
+    margin-top: 4px;
+    padding: 4px 6px;
+    background: #222;
+    color: #eee;
+    border: 1px solid #444;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 11px;
+  }
+  #ui button:hover {
+    background: #333;
+  }
+  #ui .small {
+    font-size: 10px;
+    color: #999;
+    margin-top: 6px;
+    line-height: 1.4;
+  }
+</style>
+</head>
+<body>
+
+<canvas id="canvas"></canvas>
+
+<div id="ui">
+  <h1>Primordial Ink v0.1</h1>
+
+  <div class="row">
+    <label>
+      <span class="label">Seed</span>
+      <input id="seed" type="number" value="12345">
+    </label>
+    <button id="randomSeedBtn">Randomize Seed</button>
+  </div>
+
+  <div class="row">
+    <label>
+      <span class="label">Entropy</span>
+      <input id="entropy" type="range" min="0" max="1.5" step="0.01" value="0.6">
+    </label>
+    <label>
+      <span class="label">Curl</span>
+      <input id="curl" type="range" min="0" max="3" step="0.01" value="1.4">
+    </label>
+    <label>
+      <span class="label">Attraction</span>
+      <input id="attract" type="range" min="0" max="3" step="0.01" value="1.2">
+    </label>
+    <label>
+      <span class="label">Memory</span>
+      <input id="memory" type="range" min="0" max="1" step="0.01" value="0.3">
+    </label>
+    <label>
+      <span class="label">Decay</span>
+      <input id="decay" type="range" min="0.0005" max="0.01" step="0.0005" value="0.002">
+    </label>
+  </div>
+
+  <div class="row">
+    <label>
+      <span class="label">Brush emission</span>
+      <input id="brushEmit" type="range" min="1" max="60" step="1" value="12">
+    </label>
+    <label>
+      <span class="label">Brush jitter</span>
+      <input id="brushJitter" type="range" min="0" max="40" step="1" value="12">
+    </label>
+  </div>
+
+  <div class="row">
+    <button id="resetCanvasBtn">Reset Canvas</button>
+    <button id="resetViewBtn">Reset View</button>
+    <button id="exportPNGBtn">Export PNG</button>
+    <button id="exportSVGBtn">Export SVG</button>
+  </div>
+
+  <div class="small">
+    Draw: left‑drag<br>
+    Pan: Alt+drag<br>
+    Zoom: mouse wheel / trackpad<br>
+    R: reset view
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+resize();
+window.addEventListener("resize", resize);
+
+function resize() {
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = window.innerWidth * dpr;
+  canvas.height = window.innerHeight * dpr;
+  canvas.style.width = window.innerWidth + "px";
+  canvas.style.height = window.innerHeight + "px";
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
+// view transform (world -> screen)
+const view = {
+  scale: 1,
+  offsetX: 0,
+  offsetY: 0,
+  minScale: 0.25,
+  maxScale: 4
+};
+
+function worldToScreen(x, y) {
+  return {
+    x: x * view.scale + view.offsetX,
+    y: y * view.scale + view.offsetY
+  };
+}
+
+function screenToWorld(x, y) {
+  return {
+    x: (x - view.offsetX) / view.scale,
+    y: (y - view.offsetY) / view.scale
+  };
+}
+
+class RNG {
+  constructor(seed) { this.seed = seed >>> 0; }
+  next() {
+    this.seed ^= this.seed << 13;
+    this.seed ^= this.seed >>> 17;
+    this.seed ^= this.seed << 5;
+    return (this.seed >>> 0) / 4294967296;
+  }
+}
+
+let rng;
+let particles = [];
+let time = 0;
+
+const params = {
+  entropy: 0.6,
+  curl: 1.4,
+  attract: 1.2,
+  memory: 0.3,
+  damping: 0.05,
+  decay: 0.002
+};
+
+const brush = {
+  baseEmitRate: 12,
+  jitter: 12,
+  maxEmitRate: 60
+};
+
+// pointer / drawing state
+let drawing = false;
+let pointerX = 0;
+let pointerY = 0;
+let lastPointerX = 0;
+let lastPointerY = 0;
+let lastPointerTime = 0;
+
+// panning state
+let isPanning = false;
+let panStartX = 0;
+let panStartY = 0;
+let viewStartX = 0;
+let viewStartY = 0;
+
+class Particle {
+  constructor(x,y) {
+    this.x = x;
+    this.y = y;
+    this.vx = (rng.next()-0.5)*0.1;
+    this.vy = (rng.next()-0.5)*0.1;
+    this.energy = 1;
+    this.trail = [];
+    this.alive = true;
+  }
+}
+
+function noiseField(x,y,t) {
+  return {
+    x: Math.sin(x*0.002+t) * Math.cos(y*0.002),
+    y: Math.cos(x*0.002) * Math.sin(y*0.002+t)
+  };
+}
+
+function curlField(x,y) {
+  const eps = 0.001;
+  const n1 = Math.sin((y+eps)*0.01);
+  const n2 = Math.sin((y-eps)*0.01);
+  const n3 = Math.sin((x+eps)*0.01);
+  const n4 = Math.sin((x-eps)*0.01);
+  return {
+    x: (n1-n2)/(2*eps),
+    y: -(n3-n4)/(2*eps)
+  };
+}
+
+// settings persistence
+const SETTINGS_KEY = "primordial-ink-v0.1-settings";
+
+function saveSettings() {
+  const data = {
+    seed: Number(seedInput.value),
+    entropy: Number(entropyInput.value),
+    curl: Number(curlInput.value),
+    attract: Number(attractInput.value),
+    memory: Number(memoryInput.value),
+    decay: Number(decayInput.value),
+    brushEmit: Number(brushEmitInput.value),
+    brushJitter: Number(brushJitterInput.value)
+  };
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(data));
+  } catch (e) {}
+}
+
+function loadSettings() {
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    if (!raw) return;
+    const data = JSON.parse(raw);
+    if (typeof data.seed === "number") seedInput.value = data.seed;
+    if (typeof data.entropy === "number") entropyInput.value = data.entropy;
+    if (typeof data.curl === "number") curlInput.value = data.curl;
+    if (typeof data.attract === "number") attractInput.value = data.attract;
+    if (typeof data.memory === "number") memoryInput.value = data.memory;
+    if (typeof data.decay === "number") decayInput.value = data.decay;
+    if (typeof data.brushEmit === "number") brushEmitInput.value = data.brushEmit;
+    if (typeof data.brushJitter === "number") brushJitterInput.value = data.brushJitter;
+  } catch (e) {}
+}
+
+// DOM refs
+const seedInput = document.getElementById("seed");
+const entropyInput = document.getElementById("entropy");
+const curlInput = document.getElementById("curl");
+const attractInput = document.getElementById("attract");
+const memoryInput = document.getElementById("memory");
+const decayInput = document.getElementById("decay");
+const brushEmitInput = document.getElementById("brushEmit");
+const brushJitterInput = document.getElementById("brushJitter");
+
+document.getElementById("randomSeedBtn").addEventListener("click", () => {
+  const s = Math.floor(Math.random()*1e9);
+  seedInput.value = s;
+  resetSimulation();
+  saveSettings();
+});
+
+document.getElementById("resetCanvasBtn").addEventListener("click", () => {
+  clearCanvas();
+  particles = [];
+});
+
+document.getElementById("resetViewBtn").addEventListener("click", () => {
+  view.scale = 1;
+  view.offsetX = 0;
+  view.offsetY = 0;
+});
+
+document.getElementById("exportPNGBtn").addEventListener("click", exportPNG);
+document.getElementById("exportSVGBtn").addEventListener("click", exportSVG);
+
+[entropyInput, curlInput, attractInput, memoryInput, decayInput,
+ brushEmitInput, brushJitterInput, seedInput].forEach(el => {
+  el.addEventListener("input", () => {
+    applyParamsFromUI();
+    saveSettings();
+  });
+});
+
+function applyParamsFromUI() {
+  params.entropy = Number(entropyInput.value);
+  params.curl = Number(curlInput.value);
+  params.attract = Number(attractInput.value);
+  params.memory = Number(memoryInput.value);
+  params.decay = Number(decayInput.value);
+  brush.baseEmitRate = Number(brushEmitInput.value);
+  brush.jitter = Number(brushJitterInput.value);
+}
+
+function clearCanvas() {
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.fillStyle = "#111";
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+}
+
+function resetSimulation() {
+  rng = new RNG(Number(seedInput.value) || 1);
+  particles = [];
+  time = 0;
+  applyParamsFromUI();
+  clearCanvas();
+}
+
+loadSettings();
+resetSimulation();
+
+function emitFromBrush() {
+  if (!drawing) return;
+  const now = performance.now();
+  const dt = (now - lastPointerTime) || 16;
+  const dx = pointerX - lastPointerX;
+  const dy = pointerY - lastPointerY;
+  const speed = Math.sqrt(dx*dx + dy*dy) / dt;
+
+  let rate = brush.baseEmitRate * (1 + speed * 80);
+  rate = Math.min(rate, brush.maxEmitRate);
+
+  for (let i=0; i<rate; i++) {
+    const angle = rng.next() * Math.PI * 2;
+    const r = brush.jitter * (rng.next());
+    const x = pointerX + Math.cos(angle)*r;
+    const y = pointerY + Math.sin(angle)*r;
+    particles.push(new Particle(x,y));
+  }
+
+  lastPointerX = pointerX;
+  lastPointerY = pointerY;
+  lastPointerTime = now;
+}
+
+function update() {
+  time += 0.01;
+
+  const dpr = window.devicePixelRatio || 1;
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.fillStyle = "rgba(17,17,17,0.05)";
+  ctx.fillRect(0,0,canvas.width/dpr,canvas.height/dpr);
+
+  ctx.setTransform(view.scale*dpr, 0, 0, view.scale*dpr, view.offsetX*dpr, view.offsetY*dpr);
+
+  emitFromBrush();
+
+  for (let p of particles) {
+    if (!p.alive) continue;
+
+    const n = noiseField(p.x,p.y,time);
+    const c = curlField(p.x,p.y);
+
+    let fx = params.entropy*n.x + params.curl*c.x - params.damping*p.vx;
+    let fy = params.entropy*n.y + params.curl*c.y - params.damping*p.vy;
+
+    p.vx += fx;
+    p.vy += fy;
+    p.x += p.vx;
+    p.y += p.vy;
+
+    p.energy -= params.decay;
+    p.trail.push({x:p.x,y:p.y,e:p.energy});
+
+    if (p.energy <= 0) {
+      p.alive = false;
+      continue;
+    }
+
+    ctx.strokeStyle = "rgba(255,255,255,0.06)";
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+    ctx.lineTo(p.x - p.vx, p.y - p.vy);
+    ctx.stroke();
+  }
+
+  // simple pruning to avoid unbounded arrays
+  if (particles.length > 15000) {
+    particles = particles.filter(p => p.alive);
+  }
+}
+
+function loop() {
+  update();
+  requestAnimationFrame(loop);
+}
+loop();
+
+// input helpers
+function getScreenPos(evt) {
+  const rect = canvas.getBoundingClientRect();
+  const clientX = evt.touches ? evt.touches[0].clientX : evt.clientX;
+  const clientY = evt.touches ? evt.touches[0].clientY : evt.clientY;
+  return {
+    x: clientX - rect.left,
+    y: clientY - rect.top
+  };
+}
+
+// pointer for drawing and panning
+canvas.addEventListener("pointerdown", e => {
+  const { x, y } = getScreenPos(e);
+  if (e.altKey) {
+    isPanning = true;
+    panStartX = e.clientX;
+    panStartY = e.clientY;
+    viewStartX = view.offsetX;
+    viewStartY = view.offsetY;
+  } else {
+    const world = screenToWorld(x, y);
+    drawing = true;
+    pointerX = lastPointerX = world.x;
+    pointerY = lastPointerY = world.y;
+    lastPointerTime = performance.now();
+  }
+  e.preventDefault();
+});
+
+window.addEventListener("pointermove", e => {
+  if (isPanning) {
+    const dx = e.clientX - panStartX;
+    const dy = e.clientY - panStartY;
+    view.offsetX = viewStartX + dx;
+    view.offsetY = viewStartY + dy;
+    return;
+  }
+  if (!drawing) return;
+  const { x, y } = getScreenPos(e);
+  const world = screenToWorld(x, y);
+  pointerX = world.x;
+  pointerY = world.y;
+});
+
+window.addEventListener("pointerup", () => {
+  drawing = false;
+  isPanning = false;
+});
+
+// wheel zoom
+canvas.addEventListener("wheel", e => {
+  e.preventDefault();
+  const rect = canvas.getBoundingClientRect();
+  const sx = e.clientX - rect.left;
+  const sy = e.clientY - rect.top;
+  const worldBefore = screenToWorld(sx, sy);
+
+  const zoomFactor = e.deltaY < 0 ? 1.1 : 1/1.1;
+  const newScale = Math.min(view.maxScale, Math.max(view.minScale, view.scale * zoomFactor));
+  view.scale = newScale;
+
+  const screenAfterX = worldBefore.x * view.scale;
+  const screenAfterY = worldBefore.y * view.scale;
+  view.offsetX += sx - screenAfterX;
+  view.offsetY += sy - screenAfterY;
+}, { passive: false });
+
+window.addEventListener("keydown", e => {
+  if (e.key === "r" || e.key === "R") {
+    view.scale = 1;
+    view.offsetX = 0;
+    view.offsetY = 0;
+  }
+});
+
+// exports
+function exportPNG() {
+  const dpr = window.devicePixelRatio || 1;
+  const w = canvas.width;
+  const h = canvas.height;
+  const tempCanvas = document.createElement("canvas");
+  tempCanvas.width = w;
+  tempCanvas.height = h;
+  const tctx = tempCanvas.getContext("2d");
+  tctx.fillStyle = "#111";
+  tctx.fillRect(0,0,w,h);
+
+  tctx.setTransform(view.scale*dpr,0,0,view.scale*dpr,view.offsetX*dpr,view.offsetY*dpr);
+  tctx.drawImage(canvas, 0, 0);
+
+  tempCanvas.toBlob(blob => {
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = "primordial-ink.png";
+    link.click();
+  });
+}
+
+function exportSVG() {
+  let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${window.innerWidth} ${window.innerHeight}">`;
+  svg += `<rect width="100%" height="100%" fill="#111"/>`;
+  for (let p of particles) {
+    if (!p.trail || p.trail.length < 2) continue;
+    let d = `M ${p.trail[0].x} ${p.trail[0].y}`;
+    for (let i=1;i<p.trail.length;i++) {
+      d += ` L ${p.trail[i].x} ${p.trail[i].y}`;
+    }
+    svg += `<path d="${d}" stroke="white" fill="none" stroke-width="0.4" stroke-linecap="round" stroke-opacity="0.6"/>`;
+  }
+  svg += "</svg>";
+  const blob = new Blob([svg], {type:"image/svg+xml"});
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = "primordial-ink.svg";
+  link.click();
+}
+</script>
+</body>
+</html>
